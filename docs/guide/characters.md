@@ -51,6 +51,8 @@ characteristic.
   credit shown before you install it.
 - **Paste a sheet** takes one you wrote or were sent: the sheet itself (JSON or
   YAML - without anchors and aliases), and optionally its layout HTML and stylesheet.
+  An unquoted date such as `version: 2026-01-01` is kept as the text you wrote,
+  and so is every key (`on:` is the key `"on"`).
 
 Sheets are **per user**, like themes — installing one changes nothing for anyone
 else, so no admin approval is involved, and guests can install them too. A
@@ -78,6 +80,9 @@ installed from it, Grimoire offers the update in three places:
 - **Manage sheets** shows an **Update to v…** button beside the sheet.
 - **Browse sheets** shows the same button in place of *Installed*.
 
+An admin's notice also lists the sheets installed for everyone, marked as such,
+and updating one there updates it for everyone.
+
 A sheet you pasted is never offered an update, even if the catalogue has one
 with the same id, because it may be your own edited copy. To switch it to the
 catalogue's version, install it from **Browse sheets**.
@@ -85,10 +90,15 @@ catalogue's version, install it from **Browse sheets**.
 ## Building a character
 
 **New character** asks for a name, the sheet, and optionally a campaign. Then
-fill in the sheet. Edits save as you type.
+fill in the sheet. Edits save as you type. If your last edit can't be saved as
+you leave the sheet — a dropped connection, say — it is kept in your browser,
+and the sheet offers it back the next time you open it.
 
 - **Derived values recalculate live.** A modifier updates the instant its score
   changes.
+- **Some numbers have −/+ buttons** - hit points or a counter, say, where the
+  sheet draws them. They stay within the field's limits, and some add a reset
+  button that puts the number back to its default.
 - **Warnings** appear when the sheet notices something — more spells prepared
   than your maximum, say. They never block saving.
 - **Art** sits in the sheet's header: click the empty thumbnail to add some.
@@ -210,7 +220,8 @@ You can put a character in any campaign you are at the table for:
 Choose the campaign when you create the character, change it any time from
 the dropdown under the character's name in the sheet's header, or press **Add
 character** in the **Characters** card on the campaign's page. **No campaign**
-makes the sheet private again.
+makes the sheet private again. Leaving a campaign, or being removed from it,
+does the same for every character you had in it.
 
 A GM can put their own characters in a campaign they run too — NPCs, or the
 whole party of a solo game — and a GM-only campaign with no players works the
@@ -252,8 +263,8 @@ character is built on.
   setting stay yours, and only you can delete the character.
 - Only the GM who runs the campaign gets in. The other players at the table
   still just read the sheet.
-- Moving the character to another campaign turns it off, so a new GM has to be
-  let in again.
+- Moving the character to another campaign, or leaving the campaign, turns it
+  off, so a new GM has to be let in again.
 - It is only offered when the campaign has a GM besides you — not for a
   character in no campaign or in your own personal campaign.
 
@@ -271,6 +282,9 @@ The character becomes the player's, as if they had made it:
 - It stays in the campaign, with its art and pictures.
 - **Let the GM edit** is switched on, so you can keep adjusting it. The player
   can switch that off like any other time.
+- If the player later leaves the campaign or is removed from it, the character
+  goes with them like any other they play there: out of the campaign, and no
+  longer editable by you.
 - If the player hasn't installed the sheet, your copy is installed for them.
   If they already have it, their copy is used, even an older one.
 - Content you picked from your own *Only you* rulesets is copied into a new

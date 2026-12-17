@@ -79,7 +79,11 @@ Every setting below is configurable in the UI. Setting the matching environment 
 
 Pick `off`, `hourly`, `daily`, or `weekly`. Daily and weekly schedules also take a time of
 day (and a weekday), entered in **your local timezone** and stored as UTC, so a backup
-runs at the same wall-clock time regardless of when the server was last restarted.
+runs at the same wall-clock time regardless of when the server was last restarted. The
+weekday is converted with the time, so a weekly backup set for late evening or early
+morning runs on the day you picked even where that time falls on another day in UTC. A
+weekly schedule saved by an older version may have been running on a neighbouring day;
+the settings page shows the day it really runs, so check it after updating.
 
 Backups run in a background thread. A failed run is logged and does not stop the next one
 from happening.

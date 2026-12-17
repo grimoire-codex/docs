@@ -77,7 +77,8 @@ folder is re-filed automatically, and its system, edition, and category are
 re-derived from where it now lives.
 
 Changing a book's **category** in the metadata editor moves the file into the
-matching folder, creating it if needed. An existing folder wins over a new one:
+matching folder, creating it if needed, unless [folder-name category inference](/guide/library-structure#disabling-category-inference)
+is off for that book's system - then the category is metadata only and the file stays put. An existing folder wins over a new one:
 if your core books live in a folder called *Rulebooks*, a book re-categorised as
 *core* joins them rather than a second *Core* folder appearing beside it. A book
 already inside its new category's folder stays where it is, so one in
@@ -92,7 +93,8 @@ is moved or renamed outside Grimoire, since a scan never throws away your work. 
 remove it, open it, choose **Edit**, then **Delete system** at the foot of the editor.
 That frees its name for the system that replaced it.
 
-The button appears only while the system holds no books and no other systems, and a
+The button appears only while the system holds no books - its own or ones
+[linked onto its shelf](/guide/library-structure#a-book-in-more-than-one-system) from another system - and no other systems, and a
 system a campaign is played in is refused until the campaign uses another one. GMs and
 admins can delete a system, but only an admin can delete a restricted one. A system
 whose folder is still in the library comes back, as a new system, on the next scan.

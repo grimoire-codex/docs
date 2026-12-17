@@ -44,6 +44,7 @@ export default defineConfig({
             { text: 'Reader', link: '/guide/reader' },
             { text: 'Search', link: '/guide/search' },
             { text: 'Browsing Large Libraries', link: '/guide/browsing' },
+            { text: 'Versions', link: '/guide/versions' },
             { text: 'OCR (Scanned Books)', link: '/guide/ocr' },
             { text: 'Audio Library', link: '/guide/audio' },
             { text: '3D Models', link: '/guide/models' },

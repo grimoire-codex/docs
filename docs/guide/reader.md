@@ -12,6 +12,7 @@ Grimoire renders PDF pages server-side as WebP images, keeping the viewer fast o
 - **Bookmarks**: save page bookmarks or text-selection highlights, with inline highlight overlay
 - **PDF view**: pick **PDF** in the **⋮** menu to read the file itself rather than rendered pages. On a computer this is the browser's built-in PDF viewer. Phones and tablets can't show a PDF that way, so there Grimoire opens its own - see below
 - **Download**: download the original PDF file
+- **Export pages & cut-outs**: save chosen pages, or areas cut out of them, as their own files - see below
 
 ## PDF view on phones and tablets
 
@@ -23,7 +24,12 @@ On a phone or tablet, PDF view opens Grimoire's built-in PDF viewer. The whole b
 - **Save a copy**: appears once you have annotated something, and downloads the PDF with your annotations written into it. Annotations are not stored in Grimoire - Grimoire asks before you leave the book or switch view with annotations you have not saved
 
 Phones have no room for **Spread**, so the **⋮** menu offers **Page** and **PDF** there.
-- **Export pages & cut-outs**: save chosen pages, or areas cut out of them, as their own files - see below
+
+## Keeping the screen on
+
+A book left open on a phone or tablet at the table goes dark and locks after a while. Turn on **Settings → Preferences → Reader → Keep the screen awake**, or **Keep screen awake** in the reader's **⋮** menu, and the screen stays on while a book, a [character sheet](./characters) or a campaign note is open. It switches off again when you leave, and the choice is saved in that browser.
+
+Browsers only allow this on a secure address: Grimoire served over HTTPS, or opened on `localhost`. On a plain `http://` address on your home network the setting is greyed out, and the menu item isn't shown. A phone in battery saver may refuse it too, and then the screen locks as usual.
 
 ## Exporting pages and cut-outs
 

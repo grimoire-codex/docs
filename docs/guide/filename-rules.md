@@ -75,4 +75,4 @@ When duplicate detection pairs two copies of something, it guesses what kind of 
 - A rule only counts when one copy matches and the other doesn't.
 - Rules run top to bottom, before the built-in markers, so your convention wins.
 
-Suggestions are only ever a starting point - linking variants is always your call. New rules apply to the next duplicate scan and to any comparison you open.
+Suggestions are only ever a starting point - linking variants is always your call. See [Versions](/guide/versions) for how linking works. New rules apply to the next duplicate scan and to any comparison you open.

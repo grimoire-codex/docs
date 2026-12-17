@@ -58,7 +58,7 @@ A restricted book can still be linked into a campaign - the GM needs it - but it
 
 ### Maps, tokens and audio from book folders
 
-With [book-folder media in the galleries](/guide/library-structure#maps-tokens-and-audio-kept-with-your-books) turned on, a map, token or track read from a folder under `books/` or `armory/` follows the restrictions of the shelf it sits on. A map image that is also a book follows that book exactly; a track or video follows its system, category and folder. Hidden items drop out of the galleries, favourites, tag pages and counts, and linking one into a campaign makes it GM-only. Files in `maps/`, `tokens/` and `audio/` themselves are not affected.
+With [book-folder media in the galleries](/guide/library-structure#maps-tokens-and-audio-kept-with-your-books) turned on, a map, token or track read from a folder under `books/` or `armory/` follows the restrictions of the shelf it sits on. A map image that is also a book follows that book exactly; a track or video follows its system, category and folder. A map or token image whose file has gone missing and that no book holds any more - most often a book that was moved elsewhere - is shown to admins only until a cleanup removes it. Hidden items drop out of the galleries, favourites, tag pages and counts, and linking one into a campaign makes it GM-only. Files in `maps/`, `tokens/` and `audio/` themselves are not affected.
 
 ## Explicit content
 

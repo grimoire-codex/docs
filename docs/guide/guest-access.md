@@ -24,7 +24,7 @@ From a GM campaign (admins and GMs only):
 ## Managing guests
 
 - **Regenerate** a guest's code, invalidating the old one.
-- **Remove** the guest entirely, which deletes their guest account and contributions.
+- **Remove** the guest entirely, which deletes their guest account and contributions, such as their character and session notes. The wiki pages they wrote for others stay, with no author, and you can delete them or change who sees them; pages only they could read go with them.
 
 A guest's session ends once guest access is turned off or the guest is removed, and deleting a campaign removes its guest accounts too. Invite codes can only be managed from a signed-in session, never with an [API key](/api#api-keys).
 

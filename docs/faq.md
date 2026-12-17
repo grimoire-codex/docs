@@ -204,6 +204,14 @@ Copy files onto the share over SMB, or from a Linux or macOS machine, rather tha
 
 ---
 
+## How do I stop my phone locking while I read at the table?
+
+Turn on **Settings → Preferences → Reader → Keep the screen awake** (or **Keep screen awake** in the reader's **⋮** menu). The screen then stays on while a book, a character sheet or a campaign note is open, and is free to lock again once you leave it. The choice is saved per browser.
+
+It needs Grimoire on an HTTPS address, or on `localhost`: browsers don't allow it on a plain `http://` one, and the setting is greyed out there. A phone in battery saver may still refuse. See [Keeping the screen on](/guide/reader#keeping-the-screen-on).
+
+---
+
 ## How do I configure OIDC with Authentik?
 
 See the dedicated [Authentik Setup](/guide/oidc-authentik) guide for a complete walkthrough including group-to-role mapping and explicit content access control.

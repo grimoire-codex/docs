@@ -76,9 +76,9 @@ Signing in never checks these rules, so passwords set before they existed keep w
 
 ## Sessions
 
-Signing out a device under **Active Sessions**, an admin changing your role or resetting your password, and deleting an account all end sessions. A session's refresh token stops working at once, but an access token already issued for an ordinary request stays valid until it expires - up to `ACCESS_TOKEN_EXPIRE_MINUTES` (30 by default).
+Signing out a device under **Active Sessions**, an admin changing your role or resetting your password, and deleting an account all end sessions. A session's refresh token stops working at once, but an access token already issued stays valid for reading until it expires - up to `ACCESS_TOKEN_EXPIRE_MINUTES` (30 by default).
 
-Requests from **GM and admin** accounts are the exception: they check the account's current role, and whether their session has ended, on every request, so a role change, a deleted account or a signed-out device takes effect for those roles straight away.
+Anything that changes something, from any account, and every request from **GM and admin** accounts, is the exception: these check the account's current role, and whether their session has ended, every time, so a role change, a deleted account or a signed-out device takes effect there straight away. A player or guest whose session ended can keep reading with the token they already hold until it expires; lower `ACCESS_TOKEN_EXPIRE_MINUTES` to narrow that window.
 
 A [guest's](/guide/guest-access) session ends once guest access is turned off or the guest is removed, and deleting a campaign removes its guest accounts.
 

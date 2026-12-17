@@ -22,9 +22,9 @@ Open **Settings → Sign-in** as an admin:
 | **Groups Claim** | Name of the OIDC claim containing group memberships. When set, roles are assigned from the **Admin group**, **GM group** and **Player group** below - by default groups named `admin`, `gm` and `player`. Highest level wins, and the role is synced on every sign-in. Users without a matching group are denied. |
 | **Admin group / GM group / Player group** | The group that grants each role, if your provider names them differently (e.g. `grimoire-admin`). A group counts only when its name matches exactly, ignoring case; Keycloak's full-path form of a top-level group (`/grimoire-admin`) also counts, but a subgroup such as `/media/grimoire-admin` does not. A group that merely ends in a role name, such as `jellyfin-admin`, grants nothing. Leave blank for the default. |
 | **Advanced Permissions Claim** | Name of the claim containing a permissions object, e.g. `{viewNSFW: bool, campaignAccess: bool, apiKeys: bool}`. When set, must be present in every login or access is denied. See [Permissions claim](#permissions-claim). |
-| **Match Existing Users By** | Link an existing local account to the OIDC subject by `email` or `username` on first login. Later logins always match by the stable subject claim. Only accounts that aren't linked to a provider yet are considered, and campaign guest accounts never are. See [Matching existing users](#matching-existing-users). |
+| **Match Existing Users By** | Link an existing local account to the OIDC subject by `email` or `username` on first login. Later logins always match by the stable subject claim, together with the provider's issuer (`iss`). Only accounts that aren't linked through this issuer yet are considered, and campaign guest accounts never are. See [Matching existing users](#matching-existing-users) and [Changing provider](#changing-provider). |
 | **Auto-launch** | Automatically redirect to the IdP when visiting `/login`. Suppress with `?autoLaunch=0`. |
-| **Auto-register** | Automatically create local accounts on first OIDC login. The new account is named after the first of `preferred_username`, `nickname`, `name` and the part of `email` before the `@` that makes a valid username (2 to 100 characters, no control characters), or `oidc-` and the start of the subject if none does. A name already taken gets the start of the subject added to it. |
+| **Auto-register** | Automatically create local accounts on first OIDC login. The new account is named after the first of `preferred_username`, `nickname`, `name` and the part of `email` before the `@` that makes a valid username (2 to 100 characters, no control characters or invisible ones such as a zero-width space), or `oidc-` and the start of the subject if none does. A name already taken gets the start of the subject added to it. |
 
 ### Matching existing users
 
@@ -34,6 +34,19 @@ Open **Settings → Sign-in** as an admin:
 ::: warning
 Only match by username with a provider where users cannot choose or change their own username - self-registration off, usernames set by an administrator. Otherwise anyone can register the name of an existing Grimoire account at the provider and be signed in as it.
 :::
+
+### Changing provider
+
+Grimoire links an account to the provider's subject (`sub`) together with its issuer (`iss`), as a subject is only unique within one issuer. A sign-in whose subject is linked to an account through a different issuer does not sign in to that account on the subject alone. That happens after switching to another provider, and also when the same provider's issuer changes: a new hostname, `http://` to `https://`, Keycloak dropping `/auth`, or Microsoft Entra ID's v1 to v2 endpoints. Grimoire can't tell those apart, so each counts as a provider change.
+
+Such a sign-in then goes through **Match Existing Users By**. If the email or username names the account the subject was linked to, or one not linked to any provider, that account is linked through the new issuer (an account it moves off loses its old link). Otherwise - nothing matches, or the match is an account linked to a subject of its own - the sign-in is refused with a message that an administrator needs to keep or forget the old sign-in links. No new account is made for it, even with **Auto-register** on, so nobody is handed an empty account in place of theirs.
+
+Under **Settings → Sign-in → Behaviour**, an admin picks one of two actions. Both act on the issuer configured now - the **Token Issuer** if set, otherwise the one the provider's discovery document gives - and fail with an error when it can't be found:
+
+- **Keep sign-in links** - the same provider at a new issuer URL. Save the new URL (and Token Issuer, if you set one) first, then press it before people sign in: every linked account is recorded as linked through the new issuer and signs in as before. Pressed before the new settings are saved, it records the old issuer again and changes nothing.
+- **Forget links from other providers** - a genuinely different provider. Clears the link of every account linked through any other issuer, so those accounts are matched by email or username, or registered, afresh, and a subject the new provider reuses can't reach someone else's account. Turn on **Match Existing Users By** first if people should keep their accounts; otherwise they get new ones, or none without **Auto-register**. Don't use **Keep** here: a subject at the new provider may belong to a different person.
+
+**Upgrading:** links made before this release have no issuer recorded. The first OIDC sign-in after the upgrade records its issuer on all of them, so they count as the current provider's. Let someone sign in once after upgrading, before you change provider.
 
 ### Permissions claim
 

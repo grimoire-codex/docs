@@ -22,6 +22,8 @@ Load an image by uploading a file, pasting from the clipboard with `Ctrl`/`Cmd`+
 
 Browsing deliberately offers the token library and nothing else. A book's thumbnail is a cover, a track's is album art, and a battlemap is scenery — none of them a character portrait, and tokens are already the collection of character images. Anything filed elsewhere is still one upload away.
 
+The editor works on a still image, so picking an [animated token](/guide/library-structure#tokens) (`.webm` or `.mp4`) frames a still frame from it, and the finished token is a still PNG.
+
 If the picture is smaller than the output size you have chosen, the editor says so. A 140-pixel image blown up to a 1024-pixel token will look soft, and it is better to hear that before you drop it into your VTT.
 
 ## Positioning

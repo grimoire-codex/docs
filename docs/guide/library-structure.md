@@ -67,6 +67,8 @@ There are two ways to disable it, applied in this order of precedence:
 
 The change takes effect on the next scan of the affected books.
 
+With inference off, a category you set in Grimoire is metadata only. Setting it doesn't move the file into a category folder, and moving the book, in the file manager or outside Grimoire, keeps the category it already has, unless it moves between `books/` and the armory.
+
 ### Long systems start collapsed
 
 When a game system has more than 25 books, its category sections start collapsed, so the page opens on an overview of the categories rather than one long list. Core Rulebooks is the exception: if it holds five books or fewer, it stays open. A system with only one category always starts open.
@@ -273,7 +275,9 @@ If you made a `shared-library` folder inside a container before the name was res
 
 A book that belongs to two systems that share no container can be **linked** onto another system's shelf instead of copied. Examples include the Midgard Worldbook, which works with both Pathfinder and D&D, and an OSR module statted for three games. Open the book's editor (GM or admin) and use **Also shown in → Show on another system**.
 
-A link works like a symlink. The file stays where it is and there is still only one book, with one set of tags, bookmarks, favorites, and reading progress. It appears on the other system's shelf at the top of its category, marked **Linked**, and the badge names the system it lives in. Its category, tags, cover, and access level all come from the book itself, so a link never shows a book to anyone who couldn't already open it.
+A link works like a symlink. The file stays where it is and there is still only one book, with one set of tags, bookmarks, favorites, and reading progress. It appears on the other system's shelf at the top of its category, marked **Linked**, and the badge names the system it lives in. Its tags, cover, and access level all come from the book itself, so a link never shows a book to anyone who couldn't already open it.
+
+By default the book stands under its own category on the other shelf too. To file it somewhere else there, pick a category beside that system in **Also shown in**. For example, a Core Rulebook at home might belong under a crossover or setting category on the linked system. The picker offers the other system's categories, or you can type a new one. This changes only where the book stands on that shelf. Its own category, its file, and its place on its own shelf stay as they are. Pick **Its own category** to undo it.
 
 Links are stored by Grimoire, not in the library. They work on a read-only library, survive every rescan, and stay with a book that is moved or renamed. Deleting the book or the system removes its links. A system whose shelf holds only linked books is not empty, so library cleanup keeps it. A link only joins shelves of the same kind, so a role-playing book can't be linked onto a wargame in the armory.
 
@@ -455,6 +459,8 @@ tokens/
     └── token-file.png
 ```
 
+Tokens can be still images or animated `.webm` and `.mp4` files. WebM is what most VTT token packs use, because it keeps a token's transparency. An animated token plays on a muted loop in its detail view and shows a still frame in the gallery. It can't be framed in the [token editor](/guide/token-editor) directly, since the editor draws on a still image - picking one there frames that still frame instead. Link an animated token and its still cut as [versions](/guide/versions) (**Video** and **Image**) to keep them as one entry.
+
 ## Audio
 
 ```
@@ -484,7 +490,7 @@ books/
 ```
 
 - **Which folders** - any folder inside a game system whose name says so: a map word (`Maps`, `Battlemaps`, `Dungeon Maps`), `Tokens`, or `Audio`, `Music`, `Soundtrack`, `Sound`, `Ambience`, `SFX`. A folder whose name doesn't say can hold an empty `.maps-container`, `.tokens-container` or `.audio-container` file instead. Subfolders count too, and the closest folder wins, so `Maps/Ambience/` is audio. The system folder itself never counts. The [armory](#armory) works the same way.
-- **Nothing moves** - the files stay where they are, and an image or PDF stays a book on its shelf as well. Audio, animated maps and Universal VTT files appear only in the gallery.
+- **Nothing moves** - the files stay where they are, and an image or PDF stays a book on its shelf as well. Audio, animated maps and tokens, and Universal VTT files appear only in the gallery.
 - **How to spot them** - in a gallery they sit under a **books** (or **armory**) folder, by their whole path, so `books/D&D 5e/Maps` never merges with a `maps/D&D 5e/Maps` folder. Folders, cards and the detail panel carry an **In books** or **In armory** badge, and the detail panel links back to the shelf. Rename, move or delete them from the shelf or the file manager. A gallery's own folder that happens to be called `Books` or `Armory` (`maps/Armory/Keep/`) is shown with its collection in front - `maps/Armory/Keep` - so it is never taken for a shelf.
 - **Access follows the shelf** - a file someone can't see on its shelf ([restricted](/guide/user-roles#restricting-books) by its system, category, folder or the book itself) is hidden from them in the gallery too, and is only ever linked into a campaign as GM-only. Explicit content follows too: a file from an [explicit system](#explicit-content), or beside an explicit book, is hidden from anyone with explicit content turned off.
 - **Turning it off** removes these items from the galleries at the next scan, with their gallery tags and favourites. The files and their shelf are untouched.
@@ -590,7 +596,7 @@ Grimoire [watches the library for changes](#watching-for-changes) by default, so
 
 ### Watching for changes
 
-**Settings → Library → Scanning → Watch for Changes** rescans by itself whenever something changes in the library folder. It waits until the folder has been quiet for a few seconds, so a large copy is scanned once, when it has finished. A change inside one system or folder rescans only that folder; one that spans folders, or adds, renames, or removes a system folder, rescans the whole library. NAS thumbnail folders, `.DS_Store`, half-downloaded `.part` files, and the sidecars Grimoire writes itself are ignored.
+**Settings → Library → Scanning → Watch for Changes** rescans by itself whenever something changes in the library's `books/`, `armory/`, `maps/`, `tokens/`, `audio/` or `models/` folder. It waits until the folder has been quiet for a few seconds, so a large copy is scanned once, when it has finished. A change inside one system or folder rescans only that folder; one that spans folders, or adds, renames, or removes a system folder (in `books/` or `armory/`), rescans the whole library. NAS thumbnail folders, `.DS_Store`, half-downloaded `.part` files, and the sidecars Grimoire writes itself are ignored.
 
 | Mode | How changes are noticed |
 |---|---|
@@ -601,14 +607,14 @@ Grimoire [watches the library for changes](#watching-for-changes) by default, so
 The section shows what the watcher is doing, and why if it cannot watch - most often the host's limit on watched folders (`fs.inotify.max_user_watches`), which you can raise or avoid by checking regularly. `LIBRARY_WATCH` and `LIBRARY_WATCH_MODE` pin both settings; see [environment variables](/configuration/env-vars#library-scanning).
 
 ::: tip Prefer a schedule?
-On a slow NAS, or for a table that plays in the evening and would rather not share the server with a scan, turn watching off and set a **Scheduled Rescan** for a quiet hour instead.
+On a slow NAS, or for a table that plays in the evening and would rather not share the server with a scan, turn watching off and set a **Scheduled Rescan** for a quiet hour instead. Its time and weekday are in your local time zone, and a weekly rescan runs on the day you picked even where that time falls on another day in UTC. A weekly schedule saved by an older version may have been running on a neighbouring day, so check the day it shows after updating.
 :::
 
 ### Renamed and deleted folders
 
 Renaming a folder is recognised by the next full scan: books are matched by content and keep their tags, favorites, bookmarks, and reading progress. A renamed **system** folder keeps the same system - its description, cover, tags, campaigns, and access - under the new name, rather than leaving an empty one behind. Identical copies in a renamed folder are told apart by filename.
 
-Deleting a system's folder removes the system on the next full scan, unless a campaign is played in it or you gave it a name, description, or cover of your own. Files deleted from a system that is still there are marked missing rather than forgotten, since a share that was briefly unmounted looks the same; **Settings → Library → Danger zone → Database Cleanup** removes them for good. It first counts what it would remove and asks you to confirm, and it refuses to run while the library folder is missing or empty - most likely a share that isn't mounted, where every file would look missing. A cleanup set to run after a scheduled rescan skips itself in that case too.
+Deleting a system's folder removes the system on the next full scan, unless a campaign is played in it, books from other systems are [linked onto its shelf](#a-book-in-more-than-one-system), or you gave it a name, description, or cover of your own. Files deleted from a system that is still there are marked missing rather than forgotten, since a share that was briefly unmounted looks the same; **Settings → Library → Danger zone → Database Cleanup** removes them for good. It first counts what it would remove and asks you to confirm, and it refuses to run while the library folder is missing or empty - most likely a share that isn't mounted, where every file would look missing. A cleanup set to run after a scheduled rescan skips itself in that case too.
 
 ::: tip Scoped rescan
 For large libraries you don't have to rescan everything. Every system, category, subfolder, and map/token/audio group has its own rescan button that re-scans just that folder.

@@ -29,7 +29,7 @@ Authorization: Bearer <token>
 
 **Session cookie** (browser images and downloads): sign-in also sets an HttpOnly `grimoire_session` cookie, which authenticates `GET` requests. A token in the URL (`?token=`) is not accepted.
 
-Access tokens are returned by `/api/auth/login` and expire after **30 minutes**; the app renews them from an HttpOnly refresh cookie.
+Access tokens are returned by `/api/auth/login` and expire after **30 minutes**; the app renews them from an HttpOnly refresh cookie. A token stays valid for a player's or guest's reads (`GET`, `HEAD`) until it expires, even once its session has ended; a GM's or admin's every request, and anyone's write (`POST`, `PUT`, `PATCH`, `DELETE`), is checked against the account, and is a `401` once the account is deleted or the session has ended. See [Sessions](/configuration/security#sessions).
 
 ### Roles
 
@@ -98,7 +98,8 @@ A few things are **never available to a key**: signing in, managing API keys, an
 **Session-only fields.** Some routes a key can use take a few fields that only a signed-in session may set. Sent with a key they get a `403` naming the field; the rest of the route works as usual:
 
 - `POST /api/users`: `password`, `email` and the `admin` role. A key can still create a player or GM with no password or email.
-- `PATCH /api/users/:id`: `password`, a changed `email` and any change of role. Converting a guest to a user: `password` and the `admin` role.
+- `PATCH /api/users/:id`: `password`, a changed `email` and any change of role.
+- `POST /api/users/:id/convert` (converting a guest to a user): the whole route, as converting always sets the account's role.
 - `PATCH /api/users/me/preferences`: a changed `email` or `allow_explicit`.
 - `PATCH /api/settings`: password sign-in, guest access, the login message, and every OIDC setting.
 - `PUT /api/codex/settings`: a changed `url`.
@@ -153,6 +154,8 @@ List each origin exactly (`scheme://host[:port]`), separated by commas. It's off
 | `/api/auth/openid/login` | GET | None | Start OIDC login, redirects to IdP. With no authorization endpoint set and none from discovery, redirects to `/login?oidc_error=authorization%20endpoint%20not%20configured` instead |
 | `/api/auth/openid/callback` | GET | None | OIDC callback. A token or JWKS response that isn't a JSON object (an HTML error page, say) fails the sign-in with an error; a userinfo response like that is logged and ignored |
 | `/api/auth/openid/discover` | POST | admin | Server-side discovery fetch. Body: `{issuer_url}`. `502` when the issuer can't be reached or doesn't answer with a JSON object |
+| `/api/auth/openid/keep-links` | POST | admin | Record the configured provider's issuer (the Token Issuer if set, otherwise the discovery document's) on every account linked to an OIDC provider, so they sign in on their subjects again. For the same provider at a new issuer URL: save the new settings first. Returns `{links}`. `502` when the issuer can't be found; `403` with an API key. See [Changing provider](/guide/oidc#changing-provider) |
+| `/api/auth/openid/forget-links` | POST | admin | Clear the OIDC link of every account linked through any other issuer, so they are matched by email or username, or registered, afresh. For a switch to a different provider. Returns `{links}`, how many were cleared. `502` when the issuer can't be found; `403` with an API key |
 
 ---
 
@@ -161,10 +164,10 @@ List each origin exactly (`scheme://host[:port]`), separated by commas. It's off
 | Endpoint | Method | Auth | Description |
 |---|---|---|---|
 | `/api/users` | GET | admin | List all users |
-| `/api/users` | POST | admin | Create a user. Body: `{username, password, role?, email?}`. The password must meet the [password rules](/configuration/security#password-rules). A username is trimmed and must be 2-100 characters with no control characters (`422` otherwise) - here, on guest conversion and at setup |
+| `/api/users` | POST | admin | Create a user. Body: `{username, password, role?, email?}`. The password must meet the [password rules](/configuration/security#password-rules). A username is trimmed and must be 2-100 characters, at least one of them visible, with no control characters and no invisible ones such as a zero-width space (`422` otherwise) - here, on guest conversion and at setup |
 | `/api/users/:id` | PATCH | admin | Update `role`, `password`, `allow_explicit`, or `email` |
 | `/api/users/:id` | DELETE | admin | Delete a user. The campaigns they own go with them, along with their uploads on disk - banner, files, members' art, tokens and sheets - as do their own art, token and sheet in campaigns they play in |
-| `/api/users/me/preferences` | PATCH | any | Update own `display_name`, `allow_explicit`, `email`, or `sidebar_stats`: up to 10 `/api/stats` fields in order for your own [sidebar stats layout](#sidebar-stats-layouts), or `null` to follow the admin's default again. While [OIDC](/guide/oidc) matches existing users by email, only an admin can change an email |
+| `/api/users/me/preferences` | PATCH | any | Update own `display_name`, `allow_explicit`, `email`, or `sidebar_stats`: up to 10 `/api/stats` fields in order for your own [sidebar stats layout](#sidebar-stats-layouts), or `null` to follow the admin's default again. `display_name` is kept on one line and trimmed, characters that show nothing are dropped, and `""` clears it; it is `400` past 100 characters, or when it is another account's username or another full account's display name (guests' are left out). Names refused as already in use count against `ACCOUNT_RATE_LIMIT`, and `429` past it. While [OIDC](/guide/oidc) matches existing users by email, only an admin can change an email |
 | `/api/users/me/password` | PATCH | any | Change own password. Body: `{current_password, new_password}`. The new password must meet the [password rules](/configuration/security#password-rules). `400` for a wrong `current_password`; wrong ones are counted per account (`ACCOUNT_RATE_LIMIT`), separately from failed sign-ins, and get `429` past the limit. Ends every other session |
 | `/api/users/me` | DELETE | any | Delete own account (admins can't); campaigns and uploads go as for `DELETE /api/users/:id` |
 
@@ -290,16 +293,18 @@ The older `show_stat_*` settings still work. Until an admin saves a layout, the 
 
 | Endpoint | Method | Auth | Description |
 |---|---|---|---|
-| `/api/systems` | GET | any | List all systems with book counts. `game_type=ttrpg` lists the role-playing systems in `books/`, `game_type=wargame` the [Armory](/guide/library-structure#armory)'s; both when omitted. `description_chars` cuts each `description` to that many characters (`0` leaves them out), which makes a large library's response much smaller. Each system carries its `game_type`. A system inside a container the caller cannot see lists at the top level for them, with empty `parent_id`/`parent_name` |
+| `/api/systems` | GET | any | List all systems with book counts. `game_type=ttrpg` lists the role-playing systems in `books/`, `game_type=wargame` the [Armory](/guide/library-structure#armory)'s; both when omitted. `description_chars` cuts each `description` to that many characters (`0` leaves them out), which makes a large library's response much smaller. Each system carries its `game_type`, and `collection_book_count`/`collection_page_count`: its own books and pages plus those of every system nested inside it that the caller can see, which the `book_count` and `page_count` sorts rank by. A system inside a container the caller cannot see lists at the top level for them, with empty `parent_id`/`parent_name` |
 | `/api/systems/:id` | GET | any | System detail + full book list. `include_books=false` returns the summary alone. For a caller who cannot see an enclosing container, `scope_path` and the books' `relative_path` leave out that container's folder |
 | `/api/systems/:id/books` | GET | any (not guest) | One page of the system's books matching the shelf filters. Query: filters, `category` + `folder` (one folder of the grouped shelf), `sort`, `order`, `limit`, `offset` |
 | `/api/systems/:id/book-groups` | GET | any (not guest) | Every category and subfolder holding matching books, with counts |
 | `/api/systems/:id/book-facets` | GET | any (not guest) | The tags, genres, product-code prefixes and categories on the shelf |
 | `/api/systems/:id/factions` | GET | any (not guest) | A wargame system's [factions](/guide/library-structure#factions): `{factions: [{id, name, parent_id, depth, book_count}]}`, parents before their sub-factions. Empty for a role-playing system |
 | `/api/systems/:id` | PATCH | gm/admin | Update metadata |
-| `/api/systems/:id` | DELETE | gm/admin | [Delete an empty system](/deployment/file-management#deleting-an-empty-system). `409` says what is left while it still holds a book, another system or a campaign |
+| `/api/systems/:id` | DELETE | gm/admin | [Delete an empty system](/deployment/file-management#deleting-an-empty-system). `409` says what is left while it still holds a book (its own, or one linked onto its shelf from another system), another system or a campaign |
 
 **PATCH fields:** `name`, `slug`, `description`, `publishers`, `character_builder_url`, `cover_image`, `cover_book_id`, `tags`, `genre`, `is_explicit`
+
+A system's `slug` comes from its folder name. A name with characters other than letters, digits, spaces, `_` and `-` ends in a short hash of itself (`gun-slinger` for `Gun Slinger`, `gunslinger-c485dd` for `Gun&Slinger`), so two folders whose names differ only in punctuation stay two systems.
 
 ### Compendium
 
@@ -322,10 +327,11 @@ A system's [compendium](/guide/compendium) is read from the content packs linked
 |---|---|---|---|
 | `/api/books` | GET | any | Paginated book list. Query: `system_id`, `category`, `limit` (max 500), `offset`, `sort` (`title` or `added_at`), `order` (`asc`/`desc`; `added_at` defaults to newest first), `added_since` (ISO-8601, UTC if no offset; one whose offset carries it past either end of the calendar in UTC is clamped to that end). Each book carries `added_at` - when it first appeared in the library, or `null` for items from the first import of a new install (and older rows with no date). Poll `sort=added_at&added_since=<last poll>` to find new additions. |
 | `/api/books/:id` | GET | any | Book detail. For a system the caller can't see, or a visible system inside a container they can't see, `relative_path` leaves out the hidden folders |
-| `/api/books/:id` | PATCH | gm/admin | Update book metadata. Changing `category` also moves the file into that category's folder, so a category can't contain `/`, `\`, `..`, a control character (a line break, a tab), a Unicode line or paragraph separator or an invisible format character (a zero-width space, a direction mark), start with a dot, be blank, or run past 100 characters or 255 bytes (`422`). Spaces around it are trimmed first. `language` is one of a fixed list, stored lowercase (`english`): any case, an ISO 639 code (`en`, `pt-BR`) or the language's own name (`Deutsch`) is stored as the language it names, and anything else as `""` (not set) rather than refused; longer than 200 characters is a `422`. Returns `{status, moved_to}`, where `moved_to` is the file's new library-relative path, or `null` when it did not move |
+| `/api/books/:id` | PATCH | gm/admin | Update book metadata. Changing `category` also moves the file into that category's folder (unless [folder-name category inference](/guide/library-structure#disabling-category-inference) is off for the book's system, when the category is metadata only and the file stays), so a category can't contain `/`, `\`, `..`, a control character (a line break, a tab), a Unicode line or paragraph separator or an invisible format character (a zero-width space, a direction mark), start with a dot, be blank, or run past 100 characters or 255 bytes (`422`). Spaces around it are trimmed first. `language` is one of a fixed list, stored lowercase (`english`): any case, an ISO 639 code (`en`, `pt-BR`) or the language's own name (`Deutsch`) is stored as the language it names, and anything else as `""` (not set) rather than refused; longer than 200 characters is a `422`. Returns `{status, moved_to}`, where `moved_to` is the file's new library-relative path, or `null` when it did not move |
 | `/api/books/bulk` | POST | gm/admin | Bulk update. Body: `{items: [{id, ...PATCH fields}]}`. Returns `{updated, errors, moved}`; `moved` lists `{id, relative_path}` for every file a changed `category` moved |
-| `/api/books/:id/systems` | GET | any (not guest) | The other systems this book is linked onto, besides the one its folder gives it |
-| `/api/books/:id/systems` | POST | gm/admin | Show the book on another system's shelf too. Body: `{system_id}`. 400 for its own system, a version of a book, or across the library/armory divide |
+| `/api/books/:id/systems` | GET | any (not guest) | The other systems this book is linked onto, besides the one its folder gives it, each with the `category` it stands under there (`null` for its own) |
+| `/api/books/:id/systems` | POST | gm/admin | Show the book on another system's shelf too. Body: `{system_id, category?}`, where `category` files it under another category on that shelf only. 400 for its own system, a version of a book, or across the library/armory divide |
+| `/api/books/:id/systems/:system_id` | PATCH | gm/admin | Change the category the book stands under on that shelf. Body: `{category}`; `null` puts it back under its own. 404 when it is not linked there |
 | `/api/books/:id/systems/:system_id` | DELETE | gm/admin | Take the book off that system's shelf. 404 when it was not linked there |
 | `/api/books/:id/reindex` | POST | gm/admin | Re-run OCR on a scanned book. Optional query `ocr_dpi` (72–600) re-reads it at a higher resolution than the global `OCR_DPI`. Clears the search index and re-queues the book (OCR runs in the background). 400 for books with an embedded text layer. |
 | `/api/books/:id/rescan` | POST | gm/admin | Re-read a single book from disk and rebuild its search index, for a file edited externally. Works for any PDF: a text-layer book is re-extracted; an image-only book is re-queued for OCR. Refreshes page count and thumbnail. Runs in the background; no-ops if a library scan is already running. 400 for non-PDFs. |
@@ -400,12 +406,12 @@ new geometry.
 
 | Endpoint | Method | Auth | Description |
 |---|---|---|---|
-| `/api/tokens` | GET | any | Paginated token list. Query: `limit`, `offset`, and the [browse parameters](#browsing-large-collections) |
+| `/api/tokens` | GET | any | Paginated token list (items include `is_video` for an animated `.webm`/`.mp4` token). Query: `limit`, `offset`, and the [browse parameters](#browsing-large-collections) |
 | `/api/tokens/groups` | GET | any (not guest) | Folders holding matching tokens, with counts |
 | `/api/tokens/index` | GET | any (not guest) | Where each letter (or added month) starts in the flat list, for a [jump rail](#browsing-large-collections) |
-| `/api/tokens/:id` | GET | any | Token detail |
+| `/api/tokens/:id` | GET | any | Token detail incl. `is_video` (`pixel_width`/`pixel_height` are `null` for an animated token) |
 | `/api/tokens/:id` | PATCH | gm/admin | Update `description`, `tags`, `is_explicit` |
-| `/api/tokens/:id/file` | GET | any | Download the token image |
+| `/api/tokens/:id/file` | GET | any | Download the token image, or the animated token as `video/webm` or `video/mp4` |
 | `/api/tokens/:id/thumbnail` | GET | any | WebP thumbnail |
 | `/api/token-folders` | GET | any | List folder tag assignments, plus `frame_folders` — paths (any depth under `tokens/`) holding a `.frames-container` marker |
 | `/api/token-folders` | PATCH | gm/admin | Set tags on a folder. Body: `{path, tags}` |
@@ -566,9 +572,9 @@ stale set load with what remains instead of failing.
 
 | Endpoint | Method | Auth | Description |
 |---|---|---|---|
-| `/api/campaigns/:id/invite` | POST | owner or admin | Invite a user. Body: `{user_id}` |
-| `/api/campaigns/:id/members/:user_id` | PATCH | member or owner | Accept/decline or set character name |
-| `/api/campaigns/:id/members/:user_id` | DELETE | owner, admin, or self | Remove member, and the art, token and sheet they uploaded to it. |
+| `/api/campaigns/:id/invite` | POST | owner or admin | Invite a user. Body: `{user_id}`. GM campaigns only. `400` for a guest account (guests are added from the Guests panel); `403` when the owner's role is now `player` |
+| `/api/campaigns/:id/members/:user_id` | PATCH | member or owner | Accept/decline or set character name. Body: `{status?, character_name?}`. Only the invited user sets `status` (`403` for the owner). Declining deletes the membership, so the owner has to invite them again; declining after joining leaves the campaign. Accepting anything but an open invitation is `409` |
+| `/api/campaigns/:id/members/:user_id` | DELETE | owner, admin, or self | Remove member, and the art, token and sheet they uploaded to it. Their [characters](#characters) in the campaign leave it, with **Let the GM edit** turned off |
 
 ### Sessions
 
@@ -609,7 +615,7 @@ stale set load with what remains instead of failing.
 | Endpoint | Method | Auth | Description |
 |---|---|---|---|
 | `/api/campaigns/:id/availability` | GET | member or owner | Availability for next 10 scheduled sessions |
-| `/api/campaigns/:id/availability/:date` | PUT | member or owner | Set own availability. Body: `{status, is_cancelled?, user_id?}`. `user_id` and `is_cancelled` are GM-only: `user_id` sets that person's availability instead, and must name the owner or an accepted member (`404` otherwise) |
+| `/api/campaigns/:id/availability/:date` | PUT | member or owner | Set own availability. Body: `{status, is_cancelled?, user_id?}`. `user_id` and `is_cancelled` are the owner's only (`403` for anyone else, an admin who joined the campaign included): `user_id` sets that person's availability instead, and must name the owner or an accepted member (`404` otherwise) |
 | `/api/campaigns/:id/availability/:date/cancel` | PUT | owner | Toggle session cancellation. Anyone else, an admin included, gets `403` |
 
 Statuses: `available`, `tentative`, `unavailable`
@@ -617,6 +623,8 @@ Statuses: `available`, `tentative`, `unavailable`
 ### Wiki map pages
 
 A wiki page's title is written into the `[[links]]` that point at it, so it can't contain `|`, `[`, `]` or a line break: creating or renaming a page to one is a `400`. A title already stored with one is kept on a save that doesn't rename the page, and a title that arrives some other way (a link's auto-created stub, a pin's new target, an import, a template's default) has each run of those characters turned into a space. A link's target and label hold no `[[`: a second opener starts a new link, so `[[draft [[Castle]]` links to `Castle`. A page body, and a note template's, holds at most 1,000,000 characters (`422` otherwise, and an import naming the page).
+
+Saving a page (`POST /api/campaigns/:id/wiki`, `PATCH /api/campaigns/:id/wiki/:page_id`) creates a stub for each new `[[link]]`, at most 50 per save; the next save creates the rest. A link the GM writes only inside a `||secret||` creates a GM-only stub, and is a backlink for the GM alone. `autosave: true` marks text still being written: it creates no stubs, makes a new page visible to its author only, and is `409` on a page anyone but its author can see, or when it would share one. `base_body` on a `PATCH` is the body the edit started from; the update is `412` when the page no longer reads that way, so an edit made on another device is never overwritten. Deleting a page is its author's (`403` otherwise), except that the campaign owner may delete an empty stub they can read, and a page whose author is gone (a removed guest or a deleted account) - on such a page the owner also stands in for the author when changing who sees it, and `can_classify` in the page list and detail says whether the caller may. A member removed from the campaign gets `403` for the pages they wrote there.
 
 A page with `page_type: "map"` is built around one map: `map_id` (an image map linked to the campaign as a resource the caller can see) or `map_file_id` (one of the campaign's own image files). Page detail returns `map` (`{source, id, name, has_thumbnail}`, `source` one of `library`, `file`, `missing`, `none`, or `hidden` for a picture this caller may not see, sent with no `id` or `name`) and the `pins` the caller may see. A library map is shown to the campaign owner and to whoever its campaign link is visible to, so a map linked as `gm` stays the GM's on a public map page. A pin is `{id, x, y, label, target_page_id, target_title, icon, icon_color, visibility, sort_order, can_edit, ...}`, with `x`/`y` as fractions (0-1) of the picture, and is returned only to someone who can see both the map page and its target. A pin with `visibility: "gm"` is the campaign GM's alone.
 
@@ -627,6 +635,19 @@ A page with `page_type: "map"` is built around one map: `map_id` (an image map l
 | `/api/campaigns/:id/wiki/:page_id/pins/:pin_id` | DELETE | anyone who can edit the page and see the pin | Remove a pin |
 
 When a map is deleted from the library through the app, each campaign using it gets its own copy as a campaign file where the upload settings allow, and its map pages, `[[map:ID]]` embeds and map resource are pointed at the copy. The copy is read by the people who could see the map. Otherwise its map pages read as `missing`, with their pins intact. [`GET /api/files/campaign-map-copies`](#file-manager-admin-only) previews this.
+
+### Wiki history and trash
+
+Every save that changes a page's title or body is kept as a version; saves by one person within ten minutes fold into one. Versions follow the page: whoever can read it can read them, without GM secrets unless they are the GM, and a version saved while the page was author-only is its author's alone. Deleting a page moves it to the trash for 30 days.
+
+| Endpoint | Method | Auth | Description |
+|---|---|---|---|
+| `/api/campaigns/:id/wiki/:page_id/history` | GET | per visibility | The page's versions, newest first: `{page_id, can_restore, revisions[]}`, each `{id, title, edited_by_id, edited_by_name, created_at, updated_at, is_current}` |
+| `/api/campaigns/:id/wiki/:page_id/history/:revision_id` | GET | per visibility | One version with its `body` |
+| `/api/campaigns/:id/wiki/:page_id/history/:revision_id/restore` | POST | anyone who can edit the page | Save the page back to the version, as a new version |
+| `/api/campaigns/:id/wiki/trash` | GET | member or owner | The trashed pages the caller could read: `{id, title, page_type, visibility, icon, icon_color, created_by_name, deleted_by_name, deleted_at, expires_at, can_restore, can_purge}` |
+| `/api/campaigns/:id/wiki/trash/:page_id/restore` | POST | author, the GM for an author-less page or stub, or whoever deleted it | Put the page back under its own id, with its history, sharing and pins |
+| `/api/campaigns/:id/wiki/trash/:page_id` | DELETE | author, or the GM for an author-less page or stub | Delete the page and its history for good |
 
 ### GM screen
 
@@ -661,7 +682,7 @@ Sheets (schemas) and characters are stored **per user**, so any signed-in user �
 | Endpoint | Method | Auth | Description |
 |---|---|---|---|
 | `/api/characters/schemas` | GET | any | The sheets you can use, each with a `character_count`: your own, then the ones installed for everyone (`server_wide: true`) |
-| `/api/characters/schemas` | POST | any | Install a pasted sheet. Body: `{text}` (JSON or YAML, without YAML aliases, at most 512 KB and 100 levels deep) or `{document}`, plus optional `layout` and `styles`. 400 names the problem if it does not validate |
+| `/api/characters/schemas` | POST | any | Install a pasted sheet. Body: `{text}` (JSON or YAML, without YAML aliases, at most 2 MB and 100 levels deep) or `{document}`, plus optional `layout` and `styles`. 400 names the problem if it does not validate |
 | `/api/characters/schemas/browse` | GET | any | The community sheet catalogue, each marked `installed`. `errors` lists sources that could not be read; for anyone but an admin their details, `index_url` and `sources` are left empty, since the sources are server configuration |
 | `/api/characters/schemas/install/:sheet_id` | POST | any | Install a sheet from the catalogue. `server_wide=true` installs it for everyone (admin only), here and when pasting one |
 | `/api/characters/schemas/:schema_id` | GET | any | One sheet with its validated `document` |
@@ -742,7 +763,7 @@ The [army builder and leagues](/guide/armies) for wargames. Not available to a c
 | `/api/leagues` | POST | gm/admin | Start a league: `{name, description?, game_system_id?, points_limit?, points_win?, points_draw?, points_loss?}` |
 | `/api/leagues/:id` | GET / PATCH / DELETE | read: the league's people; write: organiser, admin | The league with its members, games and standings |
 | `/api/leagues/:id/eligible-members` | GET | organiser, admin | Users who could be added: anyone not a guest and not already in |
-| `/api/leagues/:id/members` | POST | organiser, admin | Add a member: `{user_id}`. A guest or unknown user is `404` |
+| `/api/leagues/:id/members` | POST | organiser, admin | Add a member: `{user_id}`. A guest or unknown user is `404`; an organiser whose role is now `player` gets `403` |
 | `/api/leagues/:id/members/:user_id` | DELETE | organiser, admin, or that member | Remove a member, or leave. Their logged games stay; the league's books shared with them go |
 | `/api/leagues/:id/members/:user_id/army` | PUT | that member, organiser, admin | Register the army the member plays: `{army_id}` (null clears it). It must be the member's own |
 | `/api/leagues/:id/games` | POST | members, organiser | Log a game: `{player_a_id, player_b_id, score_a?, score_b?, result?, mission?, played_on?, notes?}` |
@@ -753,7 +774,7 @@ The [army builder and leagues](/guide/armies) for wargames. Not available to a c
 | `/api/leagues/:id/books/order` | PUT | organiser, admin | Reorder: `{ordered_ids}` |
 | `/api/leagues/:id/books/:resource_id` | PATCH / DELETE | organiser, admin | Change a shared book's `visibility` or `shared_user_ids`, or stop sharing it |
 | `/api/leagues/:id/guests` | GET | organiser, admin | The league's guests: `[{user_id, nickname, guest_code, army}]` |
-| `/api/leagues/:id/guests` | POST | organiser, admin | Invite a guest: `{nickname?}`. Makes a code-only account and adds it to the league. `403` while guest access is off |
+| `/api/leagues/:id/guests` | POST | organiser, admin | Invite a guest: `{nickname?}`. Makes a code-only account and adds it to the league. The nickname follows the `display_name` rules (`400` when another account already goes by it, `Guest` when blank). `403` while guest access is off, or for an organiser whose role is now `player` |
 | `/api/leagues/:id/guests/:user_id/regenerate` | POST | organiser, admin | A new code; the old one stops working and the guest's sessions end |
 | `/api/leagues/:id/guests/:user_id/share` | GET | organiser, admin | Ready-made invite text: `{code, link, message, mailto_url, discord_message}` |
 | `/api/leagues/:id/guests/:user_id` | DELETE | organiser, admin | Take the guest out of the league. Their account and armies stay, and their code still signs in |
@@ -842,7 +863,7 @@ Structural file management for the library. Every path is relative to the librar
 | `/api/files/folder/scaffold` | POST | Create the standard category folders in a system folder |
 | `/api/files/upload` | POST | Upload one file into a library folder |
 
-**Uploads.** `POST /api/files/upload` takes a multipart `file`, `destination`, an optional `relative_dir`, and `on_conflict`: `rename` (the default), `skip` or `replace`. It returns `{path, name, size, record_id, record_type, replaced}`.
+**Uploads.** `POST /api/files/upload` takes a multipart `file`, `destination`, an optional `relative_dir`, and `on_conflict`: `rename` (the default), `skip` or `replace`. It returns `{path, name, size, record_id, record_type, replaced}`. Only extensions the destination indexes are accepted: animated `.webm`/`.mp4` files go to `maps/` and `tokens/`.
 
 `on_conflict=replace` overwrites the file of an indexed book, map, token, audio file or 3D model and keeps its record, so the same id keeps its tags, metadata, favorites, bookmarks and campaign links. The upload must land on the exact path of an indexed file under `books/`, the armory, `maps/`, `tokens/`, `audio/` or `models/`; anything else is a `409`, so a mistyped name never adds a second copy. It is also a `409` while a library scan or OCR run is going. `record_type` then says what was replaced (`book`, `map`, `token`, `audio` or `model`). The file's size, hash and thumbnail are re-read (and a model's triangle count, a track's duration); what you wrote - description, tags, a map's grid and authored walls and lights - is kept.
 

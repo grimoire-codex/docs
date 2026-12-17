@@ -128,7 +128,7 @@ Grimoire is meant to be left running, so it does next to nothing while idle:
 Two settings do keep an idle server busy, and both are worth a look if `docker stats` shows Grimoire using CPU with nobody on it:
 
 - **Watching a network share.** On NFS, SMB and similar mounts Grimoire cannot be told about changes, so it [lists the whole library](/guide/library-structure#watching-for-changes) every `LIBRARY_WATCH_POLL_INTERVAL` seconds (two minutes by default). On a large library that is real work. Raise the interval, or turn watching off and use a scheduled rescan.
-- **`WORKERS` above 1.** Each worker is a whole copy of the app and idles on its own.
+- **`WORKERS` above 1.** Each worker is a whole copy of the app and idles on its own. The workers also look every 10 seconds at the rescan and backup schedules, so a change saved in one reaches the one that runs them.
 
 ## Workers
 

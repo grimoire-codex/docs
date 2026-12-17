@@ -73,4 +73,15 @@ Only GMs and admins change what a system is linked to.
 A pack's `_meta.json` can declare its own `content_types`, in the same shape a
 character sheet uses. See the community repository's
 [content pack guide](https://github.com/grimoire-codex/community-add-ons/blob/main/content-packs/README.md).
+
+A `textarea` field with `"format": "markdown"` is drawn as Markdown - lists,
+tables, headings, **bold** and links - so a monster's attacks can be a list or a
+table. As in any Markdown, a single line break is read as a space, so leave a
+blank line between paragraphs. Search reads the words, not the link addresses. A
+link can open a book at a page, as in `[Rules, p. 87](/library/book/<id>?page=89)`,
+but book ids differ between servers, so such a pack suits one library.
+
+```json
+"attacks": { "type": "textarea", "label": "Attacks", "format": "markdown" }
+```
 :::
